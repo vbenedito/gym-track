@@ -35,7 +35,6 @@ jobs:
           # Placeholders: the build only needs valid-looking public values.
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
-          NEXT_PUBLIC_SITE_URL: http://localhost:3000
 
   database:
     name: Migrations + RLS tests (local Supabase)
@@ -59,6 +58,9 @@ jobs:
         run: |
           pnpm gen:types
           git diff --exit-code -- src/database.types.ts || {
+            echo "::group::Generated src/database.types.ts"
+            cat src/database.types.ts
+            echo "::endgroup::"
             echo "::error::src/database.types.ts is out of date. Run 'pnpm --filter @gym-track/db gen:types' and commit it."
             exit 1
           }

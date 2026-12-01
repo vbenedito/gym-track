@@ -6,3 +6,8 @@ packages:
 # postinstall step to download the binary.
 onlyBuiltDependencies:
   - supabase
+
+# Optional native builds pulled in by next-intl tooling; not needed at runtime.
+ignoredBuiltDependencies:
+  - "@parcel/watcher"
+  - "@swc/core"
