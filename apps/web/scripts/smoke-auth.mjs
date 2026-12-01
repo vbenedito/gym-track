@@ -158,6 +158,7 @@ assert(locationPath(response) === "/dashboard", "consent page sends consented us
 
 // Sign out locally and sign in again: an existing user with consent goes straight to the dashboard.
 jar.clear();
+await new Promise((r) => setTimeout(r, 2000)); // auth.email.max_frequency allows one email per second per address
 target = await signInWithMagicLink(email, { locale: "en", timezone: "UTC" });
 assert(target === "/dashboard", `returning user lands on /dashboard (got ${target})`);
 step("sign-in again via magic link -> /dashboard");
