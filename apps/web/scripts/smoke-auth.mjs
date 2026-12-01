@@ -132,9 +132,15 @@ const consentHtml = await response.text();
 assert(consentHtml.includes('lang="pt-BR"'), "UI uses the locale from sign-up (pt-BR)");
 step("consent page renders in pt-BR");
 
+const { data: claims } = await supabase.auth.getClaims();
+const userId = claims?.claims?.sub;
+assert(userId, "session belongs to a user");
+
+// Same update the consent form's server action makes.
 const { data: profile, error: profileError } = await supabase
   .from("profiles")
   .update({ consent_version: CONSENT_VERSION })
+  .eq("user_id", userId)
   .select("locale, timezone, consent_at, consent_version")
   .single();
 assert(!profileError, `give consent: ${profileError?.message}`);
