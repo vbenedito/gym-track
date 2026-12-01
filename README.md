@@ -104,6 +104,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request:
 
 1. **checks:** lint, type check, unit tests and a production build of the web app.
 2. **database:** starts Supabase with the CLI, applies the migrations, fails if `database.types.ts` is out of date, and runs the RLS integration tests.
+   It then builds and starts the web app and runs `apps/web/scripts/smoke-auth.mjs`. That script sends a real magic link, reads it from Mailpit, goes through `/auth/callback`, and checks the consent gate, the dashboard and a second sign-in.
 
 ## Deploy
 
