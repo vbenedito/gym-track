@@ -109,6 +109,11 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request:
 ## Deploy
 
 - **Web:** Vercel, with the project root set to `apps/web`. Every PR gets a preview deployment.
-- **Database:** a hosted Supabase project. Push the migrations with `pnpm --filter @gym-track/db exec supabase db push` after `supabase link`.
+- **Database:** a hosted Supabase project. After `supabase link`, push the migrations with:
+  ```bash
+  pnpm --filter @gym-track/db exec supabase db push --remote --dry-run   # check first
+  pnpm --filter @gym-track/db exec supabase db push --remote
+  ```
+  Supabase CLI v3 targets the **local** database by default, so `--remote` is required. If another project's local stack is running on the same ports, a command without `--remote` reads that project's database. Never run the `migration repair` / `db pull` it suggests in that case.
 
 The magic link redirect uses the request origin, so preview deployments work once their URL pattern is in Supabase's redirect allow list.
