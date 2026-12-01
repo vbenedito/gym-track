@@ -37,7 +37,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
 
   database:
-    name: Migrations + RLS tests (local Supabase)
+    name: Migrations, RLS tests and auth smoke test (local Supabase)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -71,6 +71,18 @@ jobs:
 
       - name: RLS integration tests
         run: pnpm test:integration
+
+      - name: Build web app against local Supabase
+        run: |
+          pnpm --silent --filter @gym-track/db env:web >> "$GITHUB_ENV"
+          pnpm --silent --filter @gym-track/db env:web > apps/web/.env.local
+          pnpm --filter @gym-track/web build
+
+      - name: Magic link smoke test (sign-up, consent gate, dashboard, sign-in)
+        run: |
+          pnpm --filter @gym-track/web start > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/login && break; sleep 1; done
+          node apps/web/scripts/smoke-auth.mjs || { echo "--- web log"; cat /tmp/web.log; exit 1; }
 
       - name: Stop Supabase
         if: always()
