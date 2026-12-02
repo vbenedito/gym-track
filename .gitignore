@@ -1,0 +1,20 @@
+node_modules/
+.turbo/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env files (only the .example files are committed)
+.env
+.env.*
+!.env.example
+
+# Supabase local state
+packages/db/supabase/.branches/
+packages/db/supabase/.temp/
+
+.DS_Store
+.vercel

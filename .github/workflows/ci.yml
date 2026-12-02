@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, type check, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build web app
+        run: pnpm build
+        env:
+          # Placeholders: the build only needs valid-looking public values.
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+
+  database:
+    name: Migrations, RLS tests and auth smoke test (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Start local Supabase (applies migrations)
+        working-directory: packages/db
+        run: pnpm exec supabase start -x studio
+
+      - name: Check generated types are up to date
+        working-directory: packages/db
+        run: |
+          pnpm gen:types
+          git diff --exit-code -- src/database.types.ts || {
+            echo "::group::Generated src/database.types.ts"
+            cat src/database.types.ts
+            echo "::endgroup::"
+            echo "::error::src/database.types.ts is out of date. Run 'pnpm --filter @gym-track/db gen:types' and commit it."
+            exit 1
+          }
+
+      - name: Export local Supabase env
+        working-directory: packages/db
+        run: node scripts/local-env.mjs >> "$GITHUB_ENV"
+
+      - name: RLS integration tests
+        run: pnpm test:integration
+
+      - name: Build web app against local Supabase
+        run: |
+          pnpm --silent --filter @gym-track/db env:web >> "$GITHUB_ENV"
+          pnpm --silent --filter @gym-track/db env:web > apps/web/.env.local
+          pnpm --filter @gym-track/web build
+
+      - name: Magic link smoke test (sign-up, consent gate, dashboard, sign-in)
+        run: |
+          pnpm --filter @gym-track/web start > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/login && break; sleep 1; done
+          node apps/web/scripts/smoke-auth.mjs || { echo "--- web log"; cat /tmp/web.log; exit 1; }
+
+      - name: Stop Supabase
+        if: always()
+        working-directory: packages/db
+        run: pnpm exec supabase stop --no-backup || true

@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm 10 blocks install scripts by default. The Supabase CLI needs its
+# postinstall step to download the binary.
+onlyBuiltDependencies:
+  - supabase
+
+# Optional native builds pulled in by next-intl tooling; not needed at runtime.
+ignoredBuiltDependencies:
+  - "@parcel/watcher"
+  - "@swc/core"

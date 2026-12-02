@@ -1,0 +1,33 @@
+{
+  "name": "@gym-track/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Supabase client, generated database types and SQL migrations.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "supabase": "supabase",
+    "start": "supabase start",
+    "stop": "supabase stop",
+    "reset": "supabase db reset",
+    "gen:types": "supabase gen types typescript --local --schema public > src/database.types.ts",
+    "env:local": "node scripts/local-env.mjs",
+    "env:web": "node scripts/local-env.mjs --web"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "@gym-track/contracts": "workspace:*",
+    "@types/node": "^22.19.0",
+    "supabase": "3.5.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

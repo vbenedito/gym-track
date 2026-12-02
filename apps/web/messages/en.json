@@ -1,0 +1,62 @@
+{
+  "common": {
+    "appName": "gym-track",
+    "tagline": "Your AI workout assistant for running and the gym",
+    "signOut": "Sign out",
+    "language": "Language",
+    "languages": {
+      "en": "English",
+      "pt-BR": "Português (Brasil)"
+    },
+    "privacyPolicy": "Privacy policy"
+  },
+  "login": {
+    "title": "Sign in or create an account",
+    "subtitle": "We'll email you a secure sign-in link. No password needed.",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@example.com",
+    "submit": "Email me a sign-in link",
+    "sending": "Sending…",
+    "sent": "Check your inbox. We sent a sign-in link to {email}.",
+    "sentHint": "Open the link in this browser. It expires in 1 hour.",
+    "errors": {
+      "invalidEmail": "Please enter a valid email address.",
+      "sendFailed": "We couldn't send the link. Please try again in a minute.",
+      "link": "This sign-in link is invalid or has expired. Please ask for a new one."
+    }
+  },
+  "consent": {
+    "title": "Your health data, your choice",
+    "intro": "gym-track uses your workout and health data to plan your training. Before we store any of it, we need your explicit consent.",
+    "whatTitle": "What this means",
+    "items": {
+      "data": "We store workout summaries and daily metrics (like heart rate, HRV and sleep). We don't store GPS routes.",
+      "purpose": "We use this data only to show your progress and plan your training. Never for ads.",
+      "ai": "The AI coach receives summaries and metrics only, never your name or email.",
+      "control": "You can withdraw consent or delete your account and all your data at any time."
+    },
+    "checkbox": "I agree that gym-track processes my health and fitness data for the purposes above, as described in the privacy policy.",
+    "submit": "I agree, continue",
+    "saving": "Saving…",
+    "version": "Consent version {version}",
+    "errors": {
+      "required": "Please tick the box to give your consent.",
+      "saveFailed": "We couldn't save your consent. Please try again."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "emptyTitle": "No training data yet",
+    "emptyBody": "Soon you'll import your Apple Health data here. Then you'll see your progress and your weekly plan.",
+    "settingsTitle": "Your settings",
+    "locale": "Language",
+    "timezone": "Time zone",
+    "consentGiven": "Health data consent",
+    "consentValue": "Given on {date} (version {version})"
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "draft": "Draft. This policy will be reviewed before public launch.",
+    "body": "gym-track processes health and fitness data only with your explicit consent, only to show your progress and plan your training. Data is stored in Supabase with row-level security, so only you can read your data. The AI coach receives summaries without your name or email. You can withdraw consent and delete your account and all your data at any time."
+  }
+}
