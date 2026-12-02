@@ -1,6 +1,13 @@
 import { CONSENT_VERSION, type IngestRequestInput } from "@gym-track/contracts";
 import { describe, expect, it, vi } from "vitest";
-import { handleIngest, INGEST_MAX_BODY_BYTES, type IngestInput, type RpcResult } from "@/lib/ingest";
+import {
+  checkAccess,
+  handleIngest,
+  INGEST_MAX_BODY_BYTES,
+  readBodyWithLimit,
+  type IngestInput,
+  type RpcResult,
+} from "@/lib/ingest";
 
 const APP_ORIGIN = "https://gym-track.example";
 
@@ -34,19 +41,94 @@ const okCounts = { inserted: 1, updated: 0, skipped: 0 };
 const zero = { inserted: 0, updated: 0, skipped: 0 };
 const okRpc: RpcResult = { data: { workouts: zero, dailyMetrics: okCounts, series: zero }, error: null };
 
-function setup(overrides: Partial<IngestInput> = {}, rpcResult: RpcResult = okRpc) {
+/** A request body stream that delivers the text in small chunks, like a chunked upload. */
+function streamOf(text: string, chunkBytes = 64 * 1024): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder().encode(text);
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.length) return controller.close();
+      controller.enqueue(bytes.slice(offset, offset + chunkBytes));
+      offset += chunkBytes;
+    },
+  });
+}
+
+type SetupOptions = Partial<IngestInput> & { bodyText?: string };
+
+function setup({ bodyText = JSON.stringify(validRequest), ...overrides }: SetupOptions = {}, rpcResult: RpcResult = okRpc) {
   const callRpc = vi.fn<IngestInput["callRpc"]>(async () => rpcResult);
   const logError = vi.fn();
+  const readBody = vi.fn<IngestInput["readBody"]>(() => readBodyWithLimit(streamOf(bodyText), INGEST_MAX_BODY_BYTES));
   const input: IngestInput = {
     session: consentedSession,
-    bodyText: JSON.stringify(validRequest),
     appOrigin: APP_ORIGIN,
+    readBody,
     callRpc,
     logError,
     ...overrides,
   };
-  return { run: () => handleIngest(input), callRpc, logError };
+  return { run: () => handleIngest(input), callRpc, logError, readBody };
 }
+
+describe("readBodyWithLimit", () => {
+  it("reads a small body", async () => {
+    expect(await readBodyWithLimit(streamOf("héllo"), 100)).toEqual({ ok: true, text: "héllo" });
+  });
+
+  it("treats a missing body as empty text", async () => {
+    expect(await readBodyWithLimit(null, 100)).toEqual({ ok: true, text: "" });
+  });
+
+  it("accepts a body of exactly the limit and rejects one byte more", async () => {
+    expect((await readBodyWithLimit(streamOf("a".repeat(100)), 100)).ok).toBe(true);
+    expect((await readBodyWithLimit(streamOf("a".repeat(101)), 100)).ok).toBe(false);
+  });
+
+  it("counts bytes, and decodes characters split across chunks", async () => {
+    expect(await readBodyWithLimit(streamOf("€€€", 2), 9)).toEqual({ ok: true, text: "€€€" });
+    expect((await readBodyWithLimit(streamOf("€€€€", 2), 9)).ok).toBe(false);
+  });
+
+  it("stops reading and cancels the stream as soon as the limit is passed", async () => {
+    let pulls = 0;
+    let cancelled = false;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls++;
+        controller.enqueue(new Uint8Array(10));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    expect((await readBodyWithLimit(endless, 100)).ok).toBe(false);
+    expect(cancelled).toBe(true);
+    // 11 chunks of 10 bytes pass the limit. The stream may be pulled a little ahead, but never endlessly.
+    expect(pulls).toBeLessThan(20);
+  });
+});
+
+describe("checkAccess", () => {
+  const base = { session: consentedSession, appOrigin: APP_ORIGIN };
+
+  it("allows a consented user without Origin and Sec-Fetch-Site headers", () => {
+    expect(checkAccess(base)).toBeNull();
+  });
+
+  it.each(["same-origin", "none"])("allows a missing Origin with Sec-Fetch-Site: %s", (secFetchSite) => {
+    expect(checkAccess({ ...base, secFetchSite })).toBeNull();
+  });
+
+  it.each(["cross-site", "same-site", ""])("rejects a missing Origin with Sec-Fetch-Site: '%s'", (secFetchSite) => {
+    expect(checkAccess({ ...base, secFetchSite })?.status).toBe(403);
+  });
+
+  it("uses Origin when it is present, whatever Sec-Fetch-Site says", () => {
+    expect(checkAccess({ ...base, requestOrigin: APP_ORIGIN, secFetchSite: "cross-site" })).toBeNull();
+    expect(checkAccess({ ...base, requestOrigin: "https://evil.example", secFetchSite: "same-origin" })?.status).toBe(403);
+  });
+});
 
 describe("handleIngest", () => {
   it("200: saves a valid request and returns the counts", async () => {
@@ -65,22 +147,25 @@ describe("handleIngest", () => {
 
   describe("401", () => {
     it("rejects a signed-out user without touching the database", async () => {
-      const { run, callRpc } = setup({ session: null });
+      const { run, callRpc, readBody } = setup({ session: null });
       expect(await run()).toEqual({ status: 401, body: { error: "Not signed in" } });
       expect(callRpc).not.toHaveBeenCalled();
+      expect(readBody).not.toHaveBeenCalled();
     });
   });
 
   describe("403", () => {
     it("rejects a user who never gave consent", async () => {
-      const { run, callRpc } = setup({ session: noConsentSession });
+      const { run, callRpc, readBody } = setup({ session: noConsentSession });
       expect((await run()).status).toBe(403);
       expect(callRpc).not.toHaveBeenCalled();
+      expect(readBody).not.toHaveBeenCalled();
     });
 
     it("rejects a user with an old consent version", async () => {
-      const { run } = setup({ session: oldConsentSession });
+      const { run, readBody } = setup({ session: oldConsentSession });
       expect((await run()).status).toBe(403);
+      expect(readBody).not.toHaveBeenCalled();
     });
 
     it("rejects a user without a profile row", async () => {
@@ -89,9 +174,20 @@ describe("handleIngest", () => {
     });
 
     it.each(["https://evil.example", "null", "http://gym-track.example"])("rejects the origin %s", async (origin) => {
-      const { run, callRpc } = setup({ requestOrigin: origin });
+      const { run, callRpc, readBody } = setup({ requestOrigin: origin });
       expect((await run()).status).toBe(403);
       expect(callRpc).not.toHaveBeenCalled();
+      expect(readBody).not.toHaveBeenCalled();
+    });
+
+    it("rejects a request without Origin when Sec-Fetch-Site says cross-site", async () => {
+      const { run, readBody } = setup({ secFetchSite: "cross-site" });
+      expect((await run()).status).toBe(403);
+      expect(readBody).not.toHaveBeenCalled();
+    });
+
+    it("accepts a request without Origin when Sec-Fetch-Site is same-origin", async () => {
+      expect((await setup({ secFetchSite: "same-origin" }).run()).status).toBe(200);
     });
 
     it("checks the origin before the session, so other sites learn nothing", async () => {
@@ -107,10 +203,22 @@ describe("handleIngest", () => {
   });
 
   describe("413", () => {
-    it("rejects a content-length over 2 MB, even with an empty body", async () => {
-      const { run, callRpc } = setup({ bodyText: "", contentLength: String(INGEST_MAX_BODY_BYTES + 1) });
+    it("rejects a content-length over 2 MB without reading the body", async () => {
+      const { run, callRpc, readBody } = setup({ contentLength: String(INGEST_MAX_BODY_BYTES + 1) });
       expect((await run()).status).toBe(413);
       expect(callRpc).not.toHaveBeenCalled();
+      expect(readBody).not.toHaveBeenCalled();
+    });
+
+    it("rejects a body that grows past 2 MB without any content-length (chunked)", async () => {
+      const { run, callRpc } = setup({ bodyText: " ".repeat(INGEST_MAX_BODY_BYTES + 1), contentLength: null });
+      expect((await run()).status).toBe(413);
+      expect(callRpc).not.toHaveBeenCalled();
+    });
+
+    it("returns 413 when the body reader reports the limit was passed", async () => {
+      const { run } = setup({ readBody: async () => ({ ok: false }) });
+      expect(await run()).toEqual({ status: 413, body: { error: "Request body is too large (max 2 MB)" } });
     });
 
     it("rejects a body over 2 MB when content-length is missing or wrong", async () => {
@@ -185,7 +293,7 @@ describe("handleIngest", () => {
       const logError = vi.fn();
       const result = await handleIngest({
         session: consentedSession,
-        bodyText: JSON.stringify(validRequest),
+        readBody: async () => ({ ok: true, text: JSON.stringify(validRequest) }),
         appOrigin: APP_ORIGIN,
         callRpc,
         logError,

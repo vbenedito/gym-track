@@ -11,7 +11,111 @@
 -- There is no delete policy: deleting the account (#23) removes everything through the cascade.
 --
 -- The CHECK constraints mirror the ranges in the contract, so bad data is rejected
--- even if a client skips the API validation.
+-- even if a client skips the API validation. This matters because users can insert and
+-- update rows directly (not only through ingest_batch()): RLS + CHECKs are the limit there.
+
+-- ---------------------------------------------------------------------------
+-- Consent gate: the version must match the API (CONSENT_VERSION in packages/contracts/src/consent.ts)
+-- ---------------------------------------------------------------------------
+-- The API requires consent_at AND the current consent_version. Until now the database only checked
+-- consent_at, so a user with an old version could still write directly. Same rule here.
+-- The version is a literal on purpose: no extra function or schema is exposed to the Data API.
+-- When CONSENT_VERSION changes, a new migration must replace this function with the new literal.
+-- (packages/db/test/consent-version.test.ts fails when the two differ.)
+create or replace function public.has_consent()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where user_id = (select auth.uid())
+      and consent_at is not null
+      and consent_version = '2026-12-01'
+  );
+$$;
+
+-- ---------------------------------------------------------------------------
+-- is_valid_run_series(): shape check for workout_series.points
+-- ---------------------------------------------------------------------------
+-- Mirrors runSeriesPointSchema / ingestRunSeriesSchema in the contract:
+--   1 to 720 points; each point is [seconds, heart rate, pace];
+--   seconds: integer 0..604800, strictly increasing; heart rate: null or integer 20..250;
+--   pace: null or integer 60..3600 (seconds per km).
+-- It is used by a CHECK constraint, which runs for direct table writes too.
+-- Execute must stay granted to the roles that write the table: Postgres checks the privilege
+-- when the CHECK runs (tested: revoking it from authenticated breaks inserts). It is a pure
+-- function of its argument, so exposing it through the API leaks nothing.
+create function public.is_valid_run_series(points jsonb)
+returns boolean
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  n integer;
+  point jsonb;
+  t numeric;
+  v numeric;
+  prev numeric := -1;
+begin
+  if points is null or jsonb_typeof(points) <> 'array' then
+    return false;
+  end if;
+
+  n := jsonb_array_length(points);
+  if n < 1 or n > 720 then
+    return false;
+  end if;
+
+  for i in 0 .. n - 1 loop
+    point := points -> i;
+    if jsonb_typeof(point) <> 'array' or jsonb_array_length(point) <> 3 then
+      return false;
+    end if;
+
+    -- Seconds since start: integer, 0..604800, strictly increasing.
+    if jsonb_typeof(point -> 0) <> 'number' then
+      return false;
+    end if;
+    t := (point ->> 0)::numeric;
+    if t <> trunc(t) or t < 0 or t > 604800 or t <= prev then
+      return false;
+    end if;
+    prev := t;
+
+    -- Heart rate: null or integer 20..250.
+    if jsonb_typeof(point -> 1) <> 'null' then
+      if jsonb_typeof(point -> 1) <> 'number' then
+        return false;
+      end if;
+      v := (point ->> 1)::numeric;
+      if v <> trunc(v) or v < 20 or v > 250 then
+        return false;
+      end if;
+    end if;
+
+    -- Pace: null or integer 60..3600.
+    if jsonb_typeof(point -> 2) <> 'null' then
+      if jsonb_typeof(point -> 2) <> 'number' then
+        return false;
+      end if;
+      v := (point ->> 2)::numeric;
+      if v <> trunc(v) or v < 60 or v > 3600 then
+        return false;
+      end if;
+    end if;
+  end loop;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.is_valid_run_series(jsonb) from public, anon;
+grant execute on function public.is_valid_run_series(jsonb) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- workouts
@@ -76,11 +180,9 @@ create table public.workout_series (
 
   constraint workout_series_workout_fk
     foreign key (workout_id, user_id) references public.workouts (id, user_id) on delete cascade,
-  constraint workout_series_points_array check (jsonb_typeof(points) = 'array'),
-  -- Checked in two steps: jsonb_array_length fails on non-arrays, and AND does not guarantee evaluation order.
-  constraint workout_series_points_count check (
-    case when jsonb_typeof(points) = 'array' then jsonb_array_length(points) between 1 and 720 else false end
-  )
+  -- Shape, ranges and order of the points (see is_valid_run_series), and a size limit as a second guard.
+  constraint workout_series_points_valid check (public.is_valid_run_series(points)),
+  constraint workout_series_points_size check (pg_column_size(points) <= 65536)
 );
 
 comment on table public.workout_series is 'Downsampled heart rate and pace of a run. Deleted with its workout.';
@@ -242,7 +344,8 @@ begin
     raise exception 'workouts, dailyMetrics and series must be arrays' using errcode = '22023';
   end if;
 
-  -- Same cap as the contract (INGEST_MAX_ITEMS), as a backstop for direct callers.
+  -- Same cap as the contract (INGEST_MAX_ITEMS). It only limits calls to this function:
+  -- direct table writes are limited by the RLS policies and CHECK constraints instead.
   if jsonb_array_length(v_workouts) + jsonb_array_length(v_metrics) + jsonb_array_length(v_series) > 500 then
     raise exception 'Too many items in one batch (max 500)' using errcode = '54000';
   end if;

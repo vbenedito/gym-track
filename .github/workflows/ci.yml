@@ -78,7 +78,7 @@ jobs:
           pnpm --silent --filter @gym-track/db env:web > apps/web/.env.local
           pnpm --filter @gym-track/web build
 
-      - name: Magic link smoke test (sign-up, consent gate, dashboard, sign-in)
+      - name: Auth + ingest smoke test (sign-up, consent gate, /api/ingest, dashboard, sign-in)
         run: |
           pnpm --filter @gym-track/web start > /tmp/web.log 2>&1 &
           for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/login && break; sleep 1; done

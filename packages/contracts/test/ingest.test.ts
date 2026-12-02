@@ -99,4 +99,14 @@ describe("ingestRequestSchema", () => {
     expect(ingestRequestSchema.safeParse({ workouts: [run, run] }).success).toBe(false);
     expect(ingestRequestSchema.safeParse({ dailyMetrics: [metric, metric] }).success).toBe(false);
   });
+
+  it("does not echo the duplicate key in the error message", () => {
+    const result = ingestRequestSchema.safeParse({ workouts: [run, run], dailyMetrics: [metric, metric] });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const messages = JSON.stringify(result.error.issues);
+    expect(messages).toContain("Duplicate item in one request");
+    expect(messages).not.toContain(run.sourceId);
+    expect(messages).not.toContain(metric.date);
+  });
 });

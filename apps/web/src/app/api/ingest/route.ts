@@ -1,6 +1,6 @@
 import type { Json } from "@gym-track/db";
 import { NextResponse } from "next/server";
-import { handleIngest, INGEST_MAX_BODY_BYTES } from "@/lib/ingest";
+import { handleIngest, INGEST_MAX_BODY_BYTES, readBodyWithLimit } from "@/lib/ingest";
 import { getRequestOrigin } from "@/lib/request-origin";
 import { getSessionProfile } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -16,17 +16,14 @@ export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
   const session = await getSessionProfile(supabase);
 
-  // Don't read a body that already says it is too big.
-  const contentLength = request.headers.get("content-length");
-  const tooBig = Number(contentLength) > INGEST_MAX_BODY_BYTES;
-  const bodyText = session && !tooBig ? await request.text() : "";
-
   const { status, body } = await handleIngest({
     session,
-    bodyText,
-    contentLength,
+    contentLength: request.headers.get("content-length"),
     requestOrigin: request.headers.get("origin"),
+    secFetchSite: request.headers.get("sec-fetch-site"),
     appOrigin: await getRequestOrigin(),
+    // Called only after origin, auth and consent pass. Stops reading at the size limit.
+    readBody: () => readBodyWithLimit(request.body, INGEST_MAX_BODY_BYTES),
     callRpc: async (payload) => {
       const { data, error } = await supabase.rpc("ingest_batch", { payload: payload as unknown as Json });
       return { data, error };

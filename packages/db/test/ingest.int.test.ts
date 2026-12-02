@@ -73,15 +73,23 @@ const counts = (inserted: number, updated: number, skipped: number) => ({ insert
 let userA: TestUser;
 let userB: TestUser;
 let userC: TestUser; // never gives consent
+let userD: TestUser; // agreed to an older consent version
 
 beforeAll(async () => {
-  [userA, userB, userC] = await Promise.all([createSignedInUser(), createSignedInUser(), createSignedInUser()]);
+  [userA, userB, userC, userD] = await Promise.all([
+    createSignedInUser(),
+    createSignedInUser(),
+    createSignedInUser(),
+    createSignedInUser(),
+  ]);
   await giveConsent(userA);
   await giveConsent(userB);
+  const { error } = await userD.client.from("profiles").update({ consent_version: "2020-01-01" }).eq("user_id", userD.id);
+  if (error) throw error;
 });
 
 afterAll(async () => {
-  for (const user of [userA, userB, userC]) {
+  for (const user of [userA, userB, userC, userD]) {
     if (user) await admin.auth.admin.deleteUser(user.id);
   }
 });
@@ -99,6 +107,18 @@ describe("ingest: consent and authentication", () => {
   it("can't insert rows directly without consent", async () => {
     const { error } = await userC.client.from("daily_metrics").insert({ user_id: userC.id, date: "2026-11-01", vo2max: 40 });
     expect(error).not.toBeNull();
+  });
+
+  it("fails for a user who agreed to an older consent version, and stores nothing", async () => {
+    const { data, error } = await ingest(userD.client, fullPayload());
+    expect(data).toBeNull();
+    expect(error?.code).toBe("42501");
+
+    const direct = await userD.client.from("daily_metrics").insert({ user_id: userD.id, date: "2026-11-01", vo2max: 40 });
+    expect(direct.error).not.toBeNull();
+
+    const { data: rows } = await admin.from("workouts").select("id").eq("user_id", userD.id);
+    expect(rows).toEqual([]);
   });
 
   it("fails for an anonymous client", async () => {
@@ -268,6 +288,79 @@ describe("ingest: constraints", () => {
       dailyMetrics: [{ date: "2026-11-05", hrvMs: null, restingHr: null, sleepMin: null, vo2max: null }],
     });
     expect(emptyMetric.error).not.toBeNull();
+  });
+});
+
+describe("ingest: direct writes to workout_series (CHECK constraints)", () => {
+  // Users can write this table directly, so the database must check the shape of the points itself.
+  let workoutId: string;
+
+  beforeAll(async () => {
+    const { data, error } = await userA.client
+      .from("workouts")
+      .insert({
+        user_id: userA.id,
+        source: "xml",
+        source_id: "direct-run-1",
+        kind: "run",
+        activity_type: "HKWorkoutActivityTypeRunning",
+        start_at: "2026-11-03T08:00:00Z",
+        end_at: "2026-11-03T08:30:00Z",
+        duration_s: 1800,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    workoutId = data.id;
+  });
+
+  const insertPoints = (points: NonNullable<Json>) =>
+    userA.client.from("workout_series").insert({ workout_id: workoutId, user_id: userA.id, points });
+
+  const tooMany = Array.from({ length: 721 }, (_, i) => [i, 140, 360]);
+  const malformed: [string, NonNullable<Json>][] = [
+    ["an empty array", []],
+    ["an object", { a: 1 }],
+    ["more than 720 points", tooMany],
+    ["a point with 2 elements", [[0, 140]]],
+    ["a point with 4 elements", [[0, 140, 360, 1]]],
+    ["a point that is not an array", [5]],
+    ["equal times", [[5, 140, 360], [5, 140, 360]]],
+    ["times going backwards", [[5, 140, 360], [4, 140, 360]]],
+    ["a negative time", [[-1, 140, 360]]],
+    ["a time over 604800", [[604801, 140, 360]]],
+    ["a fractional time", [[0.5, 140, 360]]],
+    ["a heart rate below 20", [[0, 19, 360]]],
+    ["a heart rate above 250", [[0, 251, 360]]],
+    ["a pace below 60", [[0, 140, 59]]],
+    ["a pace above 3600", [[0, 140, 3601]]],
+    ["a text heart rate", [[0, "140", 360]]],
+  ];
+
+  it.each(malformed)("rejects %s on insert", async (_name, points) => {
+    const { error } = await insertPoints(points);
+    expect(error?.code).toBe("23514");
+  });
+
+  it("rejects malformed points on update, and keeps the old points", async () => {
+    const { data: run1 } = await userA.client.from("workouts").select("id").eq("source_id", "run-1").single();
+    const { error } = await userA.client.from("workout_series").update({ points: [[5, 140, 360], [4, 140, 360]] }).eq("workout_id", run1!.id);
+    expect(error?.code).toBe("23514");
+
+    const { data } = await userA.client.from("workout_series").select("points").eq("workout_id", run1!.id).single();
+    expect(data?.points).toEqual([[0, 141, 360]]);
+  });
+
+  it("rejects malformed points sent through ingest_batch too", async () => {
+    const { error } = await userA.client.rpc("ingest_batch", {
+      payload: { series: [{ source: "xml", workoutSourceId: "direct-run-1", points: [[0, 300, 360]] }] },
+    });
+    expect(error?.code).toBe("23514");
+  });
+
+  it("accepts valid points, with nulls and the limits", async () => {
+    const { error } = await insertPoints([[0, null, null], [1, 20, 60], [604800, 250, 3600]]);
+    expect(error).toBeNull();
   });
 });
 

@@ -7,7 +7,9 @@
  *   3. Follow the redirect into our /auth/callback route -> expect /consent (no consent yet).
  *   4. Check the consent gate: /dashboard redirects to /consent.
  *   5. Give consent, then check /dashboard renders and /consent redirects to the dashboard.
- *   6. Sign in again with a second magic link -> expect the dashboard directly.
+ *   6. POST a small synthetic batch to /api/ingest (same-origin, with the session cookie): 200 with
+ *      inserted counts; again: everything skipped; cross-origin: 403. Then /dashboard lists the run.
+ *   7. Sign in again with a second magic link -> expect the dashboard directly.
  *
  * Needs: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (local), app on APP_URL (default http://localhost:3000),
  * Mailpit on MAILPIT_URL (default http://127.0.0.1:54324). Uses a synthetic email; no real data.
@@ -76,6 +78,17 @@ async function appGet(path) {
 function locationPath(response) {
   const location = response.headers.get("location");
   return location ? new URL(location, APP_URL).pathname + new URL(location, APP_URL).search : null;
+}
+
+async function appPost(path, body, headers = {}) {
+  const response = await fetch(new URL(path, APP_URL), {
+    method: "POST",
+    redirect: "manual",
+    headers: { cookie: cookieHeader(), "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+  storeSetCookies(response);
+  return response;
 }
 
 async function waitForMagicLink(email, notBefore) {
@@ -155,6 +168,75 @@ step("dashboard reachable after consent");
 
 response = await appGet("/consent");
 assert(locationPath(response) === "/dashboard", "consent page sends consented users to the dashboard");
+
+// Health data ingest, end to end. Synthetic data only. These requests send no email, so the
+// magic link rate limit (auth.email.max_frequency) does not apply to them.
+const APP_ORIGIN = new URL(APP_URL).origin;
+const batch = {
+  workouts: [
+    {
+      source: "xml",
+      sourceId: "smoke-run-1",
+      kind: "run",
+      activityType: "HKWorkoutActivityTypeRunning",
+      startAt: "2026-11-01T08:00:00-03:00",
+      endAt: "2026-11-01T08:30:00-03:00",
+      durationS: 1800,
+      distanceM: 5000,
+      energyKcal: 300,
+      avgHr: 150,
+      maxHr: 170,
+    },
+    {
+      source: "xml",
+      sourceId: "smoke-gym-1",
+      kind: "gym",
+      activityType: "HKWorkoutActivityTypeTraditionalStrengthTraining",
+      startAt: "2026-10-30T08:00:00-03:00",
+      endAt: "2026-10-30T09:00:00-03:00",
+      durationS: 3600,
+      distanceM: null,
+      energyKcal: null,
+      avgHr: null,
+      maxHr: null,
+    },
+  ],
+  dailyMetrics: [{ date: "2026-11-01", hrvMs: 55, restingHr: 52, sleepMin: 420, vo2max: null }],
+  series: [{ source: "xml", workoutSourceId: "smoke-run-1", points: [[0, 140, 360], [30, 150, 355], [60, null, 350]] }],
+};
+const counts = (inserted, updated, skipped) => ({ inserted, updated, skipped });
+
+response = await appGet("/dashboard");
+assert(!(await response.text()).includes("5,00 km"), "dashboard has no run before the ingest");
+
+response = await appPost("/api/ingest", batch, { origin: APP_ORIGIN });
+assert(response.status === 200, `ingest returns 200 (got ${response.status})`);
+assert(
+  JSON.stringify(await response.json()) ===
+    JSON.stringify({ workouts: counts(2, 0, 0), dailyMetrics: counts(1, 0, 0), series: counts(1, 0, 0) }),
+  "first ingest inserts 2 workouts, 1 daily metric and 1 series",
+);
+step("POST /api/ingest (same origin) -> 200, everything inserted");
+
+response = await appPost("/api/ingest", batch, { origin: APP_ORIGIN });
+assert(response.status === 200, `second ingest returns 200 (got ${response.status})`);
+assert(
+  JSON.stringify(await response.json()) ===
+    JSON.stringify({ workouts: counts(0, 0, 2), dailyMetrics: counts(0, 0, 1), series: counts(0, 0, 1) }),
+  "second ingest skips everything (idempotent)",
+);
+step("same batch again -> everything skipped");
+
+response = await appPost("/api/ingest", batch, { origin: "https://evil.example" });
+assert(response.status === 403, `cross-origin ingest is rejected (got ${response.status})`);
+step("cross-origin POST /api/ingest -> 403");
+
+response = await appGet("/dashboard");
+assert(response.status === 200, `dashboard renders with workouts (got ${response.status})`);
+const dashboardHtml = await response.text();
+assert(dashboardHtml.includes("Corrida"), "dashboard lists the run (pt-BR label)");
+assert(dashboardHtml.includes("5,00 km"), "dashboard shows the run distance (pt-BR number format)");
+step("dashboard lists the ingested run");
 
 // Sign out locally and sign in again: an existing user with consent goes straight to the dashboard.
 jar.clear();

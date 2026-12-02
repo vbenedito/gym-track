@@ -125,7 +125,8 @@ function addDuplicateIssues(ctx: z.RefinementCtx, path: string, keys: string[]):
   const seen = new Set<string>();
   for (const key of keys) {
     if (seen.has(key)) {
-      ctx.addIssue({ code: "custom", path: [path], message: `Duplicate item in one request: ${key}` });
+      // The message must not contain the key: error responses never carry health data.
+      ctx.addIssue({ code: "custom", path: [path], message: "Duplicate item in one request" });
       return;
     }
     seen.add(key);

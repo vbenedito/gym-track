@@ -27,47 +27,104 @@ export type IngestResult =
 
 export type RpcResult = { data: unknown; error: { code?: string; message: string } | null };
 
-export type IngestInput = {
+export type BodyReadResult = { ok: true; text: string } | { ok: false };
+
+/**
+ * Reads a request body as UTF-8 text, but stops as soon as more than maxBytes have arrived.
+ * Works without a content-length header (chunked requests): the limit is on bytes really read.
+ */
+export async function readBodyWithLimit(
+  stream: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<BodyReadResult> {
+  if (!stream) return { ok: true, text: "" };
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { ok: false };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  return { ok: true, text };
+}
+
+export type AccessInput = {
   /** The signed-in user and profile, or null when signed out. */
   session: SessionProfile | null;
-  /** Raw request body. Pass "" when the body was not read because content-length was too big. */
-  bodyText: string;
   /** Value of the content-length header, if any. */
   contentLength?: string | null;
   /** Value of the Origin header, if any. */
   requestOrigin?: string | null;
+  /** Value of the Sec-Fetch-Site header, if any. Only used when there is no Origin header. */
+  secFetchSite?: string | null;
   /** Origin of this app, e.g. https://gym-track.example. */
   appOrigin: string;
+};
+
+export type IngestInput = AccessInput & {
+  /** Reads the body (with a size limit). Only called after the access checks pass. */
+  readBody: () => Promise<BodyReadResult>;
   /** Calls public.ingest_batch() as the signed-in user. */
   callRpc: (request: IngestRequest) => Promise<RpcResult>;
   /** Server-side log. Never receives request contents. */
   logError?: (message: string, meta?: Record<string, unknown>) => void;
 };
 
+type IngestError = Extract<IngestResult, { status: 401 | 403 | 413 | 500 }>;
+
 const error = <S extends 401 | 403 | 413 | 500>(status: S, message: string) =>
   ({ status, body: { error: message } }) as const;
 
-export async function handleIngest(input: IngestInput): Promise<IngestResult> {
-  const { session, bodyText, callRpc } = input;
-  const logError = input.logError ?? (() => {});
+const TOO_LARGE = "Request body is too large (max 2 MB)";
 
+/**
+ * Origin, auth, consent and declared size, in this order. Runs BEFORE the body is read.
+ * Returns the error to send, or null when the request may continue.
+ */
+export function checkAccess(input: AccessInput): IngestError | null {
   // Same-origin only for now: the cookie session must not be usable from other sites (CSRF).
   // Bearer auth for the iOS app (no Origin header, token instead of cookies) comes in #20.
-  if (input.requestOrigin != null && input.requestOrigin !== input.appOrigin) {
+  if (input.requestOrigin != null) {
+    if (input.requestOrigin !== input.appOrigin) return error(403, "Cross-origin requests are not allowed");
+  } else if (input.secFetchSite != null && input.secFetchSite !== "same-origin" && input.secFetchSite !== "none") {
+    // No Origin header: a browser still says where the request came from with Sec-Fetch-Site.
     return error(403, "Cross-origin requests are not allowed");
   }
 
-  if (!session) return error(401, "Not signed in");
-  if (!hasValidConsent(session.profile)) return error(403, "Health data consent is required");
+  if (!input.session) return error(401, "Not signed in");
+  if (!hasValidConsent(input.session.profile)) return error(403, "Health data consent is required");
 
   const declaredLength = Number(input.contentLength);
-  if (
-    (input.contentLength != null && Number.isFinite(declaredLength) && declaredLength > INGEST_MAX_BODY_BYTES) ||
-    bodyText.length > INGEST_MAX_BODY_BYTES ||
-    Buffer.byteLength(bodyText, "utf8") > INGEST_MAX_BODY_BYTES
-  ) {
-    return error(413, "Request body is too large (max 2 MB)");
+  if (input.contentLength != null && Number.isFinite(declaredLength) && declaredLength > INGEST_MAX_BODY_BYTES) {
+    return error(413, TOO_LARGE);
   }
+  return null;
+}
+
+export async function handleIngest(input: IngestInput): Promise<IngestResult> {
+  const { callRpc } = input;
+  const logError = input.logError ?? (() => {});
+
+  const denied = checkAccess(input);
+  if (denied) return denied;
+
+  const read = await input.readBody();
+  if (!read.ok || read.text.length > INGEST_MAX_BODY_BYTES || Buffer.byteLength(read.text, "utf8") > INGEST_MAX_BODY_BYTES) {
+    return error(413, TOO_LARGE);
+  }
+  const bodyText = read.text;
 
   let json: unknown;
   try {
