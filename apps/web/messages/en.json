@@ -30,7 +30,7 @@
     "intro": "gym-track uses your workout and health data to plan your training. Before we store any of it, we need your explicit consent.",
     "whatTitle": "What this means",
     "items": {
-      "data": "We store workout summaries and daily metrics (like heart rate, HRV and sleep). We don't store GPS routes.",
+      "data": "We store workout summaries, daily metrics (like heart rate, HRV and sleep), and heart rate and pace every 30 seconds for each run. We don't store GPS routes.",
       "purpose": "We use this data only to show your progress and plan your training. Never for ads.",
       "ai": "The AI coach receives summaries and metrics only, never your name or email.",
       "control": "You can withdraw consent or delete your account and all your data at any time."
@@ -88,7 +88,7 @@
   "import": {
     "title": "Import Apple Health data",
     "intro": "Bring your workouts and daily health metrics from Apple Health into gym-track.",
-    "privacyNote": "Your file is read in this browser. The raw XML never leaves your device: we only send workout summaries and daily metrics.",
+    "privacyNote": "Your file is read in this browser. The raw XML never leaves your device: we only send workout summaries, daily metrics, and your heart rate and pace every 30 seconds for each run.",
     "stepsTitle": "How to export your data",
     "steps": {
       "export": "On your iPhone, open the Health app, tap your profile picture, then tap Export All Health Data.",

@@ -7,6 +7,13 @@ const sec = (s: number) => START + s * 1000;
 const window = (sourceId: string, from: number, to: number): RunWindow => ({ sourceId, startMs: sec(from), endMs: sec(to) });
 
 describe("RunSeriesBuilder", () => {
+  it("treats the run as [start, end): a heart rate sample exactly at the end adds no extra point", () => {
+    const builder = new RunSeriesBuilder([window("xml:a", 0, 60)]);
+    builder.addHeartRate(sec(59), 150);
+    builder.addHeartRate(sec(60), 190);
+    expect(builder.result()[0]?.points).toEqual([[30, 150, null]]);
+  });
+
   it("buckets heart rate every 30 s and rounds the mean", () => {
     const builder = new RunSeriesBuilder([window("xml:a", 0, 300)]);
     builder.addHeartRate(sec(1), 140);
@@ -98,7 +105,7 @@ describe("RunSeriesBuilder", () => {
     const builder = new RunSeriesBuilder([...windows].reverse()); // unsorted input
     builder.addHeartRate(sec(1234 * 1000 + 45), 150);
     builder.addHeartRate(sec(1234 * 1000 + 700), 99); // gap between runs
-    builder.addHeartRate(sec(4999 * 1000 + 600), 160); // exactly at the end of the last run
+    builder.addHeartRate(sec(4999 * 1000 + 599), 160); // last second of the last run
     const series = builder.result();
     expect(series.map((s) => s.workoutSourceId)).toEqual(["xml:1234", "xml:4999"]);
     expect(series[0]?.points).toEqual([[30, 150, null]]);

@@ -16,16 +16,18 @@ export function fnv1a64(text: string): string {
 
 export interface WorkoutIdentity {
   activityType: string;
-  startDate: string;
-  endDate: string;
+  /** Start and end as epoch milliseconds. */
+  startMs: number;
+  endMs: number;
   sourceName?: string | undefined;
 }
 
 /**
  * Stable id for a workout in the XML export (which has no UUIDs): "xml:<16 hex>".
  * The same workout always gives the same id, so importing a file twice does not create duplicates.
- * The dates are the raw strings from the XML.
+ * The times are epoch milliseconds, so the same instant gives the same id even if the export wrote it
+ * with another time-zone offset (for example after the user travelled).
  */
-export function xmlSourceId({ activityType, startDate, endDate, sourceName }: WorkoutIdentity): string {
-  return `xml:${fnv1a64([activityType, startDate, endDate, sourceName ?? ""].join("\u001f"))}`;
+export function xmlSourceId({ activityType, startMs, endMs, sourceName }: WorkoutIdentity): string {
+  return `xml:${fnv1a64([activityType, String(startMs), String(endMs), sourceName ?? ""].join("\u001f"))}`;
 }

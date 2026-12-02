@@ -30,7 +30,7 @@
     "intro": "O gym-track usa seus dados de treino e de saúde para planejar seus treinos. Antes de guardar qualquer dado, precisamos do seu consentimento explícito.",
     "whatTitle": "O que isso significa",
     "items": {
-      "data": "Guardamos resumos de treinos e métricas diárias (como frequência cardíaca, VFC e sono). Não guardamos rotas de GPS.",
+      "data": "Guardamos resumos de treinos, métricas diárias (como frequência cardíaca, VFC e sono) e a frequência cardíaca e o pace a cada 30 segundos de cada corrida. Não guardamos rotas de GPS.",
       "purpose": "Usamos esses dados só para mostrar sua evolução e planejar seus treinos. Nunca para anúncios.",
       "ai": "O coach de IA recebe apenas resumos e métricas, nunca seu nome ou e-mail.",
       "control": "Você pode retirar o consentimento ou excluir sua conta e todos os seus dados a qualquer momento."
@@ -88,7 +88,7 @@
   "import": {
     "title": "Importar dados do Apple Saúde",
     "intro": "Traga seus treinos e métricas diárias de saúde do Apple Saúde para o gym-track.",
-    "privacyNote": "Seu arquivo é lido neste navegador. O XML bruto nunca sai do seu dispositivo: enviamos só resumos de treinos e métricas diárias.",
+    "privacyNote": "Seu arquivo é lido neste navegador. O XML bruto nunca sai do seu dispositivo: enviamos só resumos de treinos, métricas diárias e, para cada corrida, sua frequência cardíaca e ritmo a cada 30 segundos.",
     "stepsTitle": "Como exportar seus dados",
     "steps": {
       "export": "No iPhone, abra o app Saúde, toque na sua foto de perfil e depois em Exportar todos os dados de saúde.",

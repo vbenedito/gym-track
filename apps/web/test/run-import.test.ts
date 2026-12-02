@@ -38,6 +38,17 @@ describe("runImport", () => {
     expect(messages.filter((m) => ["done", "error", "cancelled"].includes(m.type))).toHaveLength(1);
   });
 
+  it("always posts 100% at the end of each reading pass, even when the throttle drops it", async () => {
+    const messages = await run(vi.fn(async () => ok()));
+    for (const pass of [1, 2]) {
+      const percents = messages.flatMap((m) => (m.type === "progress" && m.phase === "reading" && m.pass === pass ? [m.percent] : []));
+      expect(percents.at(-1)).toBe(100);
+    }
+    // Pass 2 starts only after the 100% of pass 1.
+    const firstPass2 = messages.findIndex((m) => m.type === "progress" && m.phase === "reading" && m.pass === 2);
+    expect(messages[firstPass2 - 1]).toEqual({ type: "progress", phase: "reading", pass: 1, percent: 100 });
+  });
+
   it("posts only counts and codes, never XML text", async () => {
     const messages = await run(vi.fn(async () => ok()));
     expect(JSON.stringify(messages)).not.toContain("HKWorkoutActivityType");

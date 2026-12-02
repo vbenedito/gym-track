@@ -100,4 +100,9 @@ describe("mapWorkout (broken workouts)", () => {
     expect(mapWorkout({ ...base })?.sourceId).toBe(a?.sourceId);
     expect(mapWorkout({ ...base, sourceName: "Test Phone" })?.sourceId).not.toBe(a?.sourceId);
   });
+
+  it("gives the same id when the same instant is written with another time-zone offset", () => {
+    const utc = { ...base, startDate: "2026-11-30 09:00:00 +0000", endDate: "2026-11-30 09:45:00 +0000" };
+    expect(mapWorkout(utc)?.sourceId).toBe(mapWorkout(base)?.sourceId);
+  });
 });

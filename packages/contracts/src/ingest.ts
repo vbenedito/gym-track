@@ -57,6 +57,11 @@ export const ingestWorkoutSchema = z
   });
 export type IngestWorkout = z.infer<typeof ingestWorkoutSchema>;
 
+/**
+ * A daily metric is a full-day snapshot. The server replaces the whole row for that date,
+ * so a client must send every value it knows for the day (not only the ones that changed).
+ * A value that is left out (null) overwrites an older value that was stored for the same date.
+ */
 export const ingestDailyMetricSchema = z
   .object({
     date: localDate,

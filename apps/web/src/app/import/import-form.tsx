@@ -36,15 +36,26 @@ export function ImportForm() {
   const cancelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function stopWorker() {
+  function clearCancelTimer() {
     if (cancelTimer.current) clearTimeout(cancelTimer.current);
     cancelTimer.current = null;
+  }
+
+  function stopWorker() {
+    clearCancelTimer();
     workerRef.current?.terminate();
     workerRef.current = null;
   }
 
   // Stop the worker if the user leaves the page.
-  useEffect(() => stopWorker, []);
+  useEffect(() => {
+    return () => {
+      if (cancelTimer.current) clearTimeout(cancelTimer.current);
+      cancelTimer.current = null;
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    };
+  }, []);
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const chosen = event.target.files?.[0] ?? null;
@@ -55,10 +66,13 @@ export function ImportForm() {
   function handleMessage(message: WorkerOutMessage) {
     switch (message.type) {
       case "progress":
-        setStatus(
-          message.phase === "reading"
-            ? { name: "running", phase: "reading", pass: message.pass, percent: message.percent }
-            : { name: "running", phase: "uploading", batch: message.batch, batches: message.batches },
+        // Late progress messages must not undo a cancel.
+        setStatus((current) =>
+          current.name === "cancelling"
+            ? current
+            : message.phase === "reading"
+              ? { name: "running", phase: "reading", pass: message.pass, percent: message.percent }
+              : { name: "running", phase: "uploading", batch: message.batch, batches: message.batches },
         );
         return;
       case "done":
@@ -99,6 +113,7 @@ export function ImportForm() {
     if (!workerRef.current) return;
     setStatus({ name: "cancelling" });
     workerRef.current.postMessage({ type: "cancel" } satisfies WorkerInMessage);
+    clearCancelTimer();
     cancelTimer.current = setTimeout(() => {
       stopWorker();
       setStatus({ name: "cancelled" });

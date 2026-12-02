@@ -59,10 +59,12 @@ export class RunSeriesBuilder {
     }
   }
 
-  /** Add a heart rate sample taken at `atMs`. Samples outside every run, or outside 20-250 bpm, are ignored. */
+  /** Add a heart rate sample taken at `atMs`. Samples outside every run (a run is [start, end)), or outside 20-250 bpm, are ignored. */
   addHeartRate(atMs: number, bpm: number): void {
     if (withinRange(bpm, 20, 250) === null) return;
     for (const run of this.runsOverlapping(atMs, atMs)) {
+      // The run is the half-open window [start, end): a sample exactly at the end would make an extra bucket.
+      if (atMs >= run.window.endMs) continue;
       const bucket = this.bucket(run, Math.floor((atMs - run.window.startMs) / BUCKET_MS));
       if (!bucket) continue;
       bucket.hrSum += bpm;

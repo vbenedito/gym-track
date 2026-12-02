@@ -4,8 +4,8 @@ import { fnv1a64, xmlSourceId } from "../src";
 
 const workout = {
   activityType: "HKWorkoutActivityTypeRunning",
-  startDate: "2026-11-30 06:00:00 -0300",
-  endDate: "2026-11-30 06:45:00 -0300",
+  startMs: Date.UTC(2026, 10, 30, 9, 0, 0),
+  endMs: Date.UTC(2026, 10, 30, 9, 45, 0),
   sourceName: "Test Watch",
 };
 
@@ -28,8 +28,8 @@ describe("xmlSourceId", () => {
   it("changes when any identity field changes", () => {
     const id = xmlSourceId(workout);
     expect(xmlSourceId({ ...workout, activityType: "HKWorkoutActivityTypeWalking" })).not.toBe(id);
-    expect(xmlSourceId({ ...workout, startDate: "2026-11-30 06:00:01 -0300" })).not.toBe(id);
-    expect(xmlSourceId({ ...workout, endDate: "2026-11-30 06:45:01 -0300" })).not.toBe(id);
+    expect(xmlSourceId({ ...workout, startMs: workout.startMs + 1000 })).not.toBe(id);
+    expect(xmlSourceId({ ...workout, endMs: workout.endMs + 1000 })).not.toBe(id);
     expect(xmlSourceId({ ...workout, sourceName: "Test Phone" })).not.toBe(id);
   });
 
@@ -40,8 +40,8 @@ describe("xmlSourceId", () => {
   });
 
   it("does not mix up fields that sit next to each other", () => {
-    const a = xmlSourceId({ ...workout, activityType: "AB", startDate: "C" });
-    const b = xmlSourceId({ ...workout, activityType: "A", startDate: "BC" });
+    const a = xmlSourceId({ ...workout, activityType: "AB", startMs: 12 });
+    const b = xmlSourceId({ ...workout, activityType: "A", startMs: 212 });
     expect(a).not.toBe(b);
   });
 });

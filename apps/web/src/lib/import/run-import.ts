@@ -24,6 +24,16 @@ export async function runImport(deps: RunImportDeps): Promise<void> {
   const now = deps.now ?? Date.now;
   const shouldPost = createProgressThrottle();
   let lastPass: 1 | 2 | 0 = 0;
+  let lastPostedPercent = -1;
+
+  // A pass is over when the next pass starts or the parse ends. Its last progress message can be dropped
+  // by the throttle (or be below 100 for a file with multi-byte text), so always post 100% once.
+  const finishPass = () => {
+    if (lastPass !== 0 && lastPostedPercent !== 100) {
+      post({ type: "progress", phase: "reading", pass: lastPass, percent: 100 });
+    }
+    lastPostedPercent = -1;
+  };
 
   try {
     const result = await parseAppleHealthExport(chunksFromFile(file), {
@@ -32,17 +42,21 @@ export async function runImport(deps: RunImportDeps): Promise<void> {
         const percent = percentRead(chars, file.size);
         // Always show the first message of a pass; the throttle limits the rest.
         if (pass !== lastPass) {
+          finishPass();
           lastPass = pass;
           shouldPost(percent, now());
         } else if (!shouldPost(percent, now())) {
           return;
         }
+        lastPostedPercent = percent;
         post({ type: "progress", phase: "reading", pass, percent });
       },
     }).catch((error: unknown) => {
       if (signal.aborted) throw error;
       throw new ImportError("parseFailed");
     });
+
+    finishPass();
 
     const batches = [...toIngestBatches(result)];
     let totals = emptyTotals();

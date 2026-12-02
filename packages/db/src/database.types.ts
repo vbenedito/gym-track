@@ -78,6 +78,9 @@ isOneToOne: false
                            },
 "ingest_batch":
 { Args: { "payload": Json }; Returns: Json
+                           },
+"is_valid_run_series":
+{ Args: { "points": Json }; Returns: boolean
                            }
           }
           Enums: {

@@ -31,7 +31,7 @@ export function mapWorkout(workout: XmlAttributes, statistics: readonly XmlAttri
 
   return {
     source: "xml",
-    sourceId: xmlSourceId({ activityType, startDate: workout.startDate!, endDate: workout.endDate!, sourceName: workout.sourceName }),
+    sourceId: xmlSourceId({ activityType, startMs: start.epochMs, endMs: end.epochMs, sourceName: workout.sourceName }),
     kind: classifyWorkout(activityType),
     activityType,
     startAt: start.iso,
