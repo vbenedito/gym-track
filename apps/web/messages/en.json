@@ -30,7 +30,7 @@
     "intro": "gym-track uses your workout and health data to plan your training. Before we store any of it, we need your explicit consent.",
     "whatTitle": "What this means",
     "items": {
-      "data": "We store workout summaries and daily metrics (like heart rate, HRV and sleep). We don't store GPS routes.",
+      "data": "We store workout summaries, daily metrics (like heart rate, HRV and sleep), and heart rate and pace every 30 seconds for each run. We don't store GPS routes.",
       "purpose": "We use this data only to show your progress and plan your training. Never for ads.",
       "ai": "The AI coach receives summaries and metrics only, never your name or email.",
       "control": "You can withdraw consent or delete your account and all your data at any time."
@@ -47,12 +47,96 @@
   "dashboard": {
     "title": "Dashboard",
     "emptyTitle": "No training data yet",
-    "emptyBody": "Soon you'll import your Apple Health data here. Then you'll see your progress and your weekly plan.",
+    "emptyBody": "Import your Apple Health export to see your workouts here. Then you'll see your progress and your weekly plan.",
     "settingsTitle": "Your settings",
     "locale": "Language",
     "timezone": "Time zone",
     "consentGiven": "Health data consent",
-    "consentValue": "Given on {date} (version {version})"
+    "consentValue": "Given on {date} (version {version})",
+    "importCta": "Import Apple Health data",
+    "recentTitle": "Recent workouts",
+    "recentLabel": "Your {count} most recent workouts"
+  },
+  "workouts": {
+    "kind": {
+      "run": "Run",
+      "gym": "Gym",
+      "other": "Other"
+    },
+    "activity": {
+      "running": "Running",
+      "walking": "Walking",
+      "hiking": "Hiking",
+      "cycling": "Cycling",
+      "swimming": "Swimming",
+      "traditionalStrengthTraining": "Traditional strength training",
+      "functionalStrengthTraining": "Functional strength training",
+      "highIntensityIntervalTraining": "HIIT",
+      "tennis": "Tennis",
+      "yoga": "Yoga",
+      "elliptical": "Elliptical",
+      "rowing": "Rowing"
+    },
+    "duration": "Duration",
+    "distance": "Distance",
+    "avgHr": "Avg HR",
+    "minutes": "{count} min",
+    "km": "{value} km",
+    "bpm": "{count} bpm",
+    "none": "—"
+  },
+  "import": {
+    "title": "Import Apple Health data",
+    "intro": "Bring your workouts and daily health metrics from Apple Health into gym-track.",
+    "privacyNote": "Your file is read in this browser. The raw XML never leaves your device: we only send workout summaries, daily metrics, and your heart rate and pace every 30 seconds for each run.",
+    "stepsTitle": "How to export your data",
+    "steps": {
+      "export": "On your iPhone, open the Health app, tap your profile picture, then tap Export All Health Data.",
+      "unzip": "When the export is ready, save the ZIP file to your computer and unzip it.",
+      "choose": "Choose the export.xml file below. Big files can take a few minutes."
+    },
+    "fileLabel": "Apple Health export file (export.xml)",
+    "start": "Start import",
+    "cancel": "Cancel",
+    "cancelling": "Cancelling…",
+    "progressLabel": "Import progress",
+    "starting": "Starting…",
+    "readingPass1": "Reading your file… {percent}%",
+    "readingPass2": "Reading heart rate and pace of your runs… {percent}%",
+    "uploading": "Uploading batch {batch} of {batches}…",
+    "keepOpen": "Keep this page open until the import is done.",
+    "cancelled": "Import cancelled. Anything already uploaded is saved. You can import again at any time.",
+    "doneTitle": "Import finished",
+    "doneIntro": "Here is what happened with the data in your file.",
+    "summary": {
+      "caption": "Import result",
+      "kind": "Data",
+      "new": "New",
+      "updated": "Updated",
+      "unchanged": "Unchanged",
+      "workouts": "Workouts",
+      "dailyMetrics": "Daily metrics",
+      "series": "Run series"
+    },
+    "skippedWorkouts": "{count, plural, one {# workout in the file could not be read and was skipped.} other {# workouts in the file could not be read and were skipped.}}",
+    "importAnother": "Import another file",
+    "tryAgain": "Try again",
+    "toDashboard": "Go to dashboard",
+    "fileErrors": {
+      "notXml": "Please choose the export.xml file, not the ZIP. Unzip the export first.",
+      "empty": "This file is empty. Please choose the export.xml file from your Apple Health export."
+    },
+    "errors": {
+      "parseFailed": "We couldn't read this file as an Apple Health export. Make sure you chose export.xml from the unzipped export.",
+      "unauthorized": "Your session has ended. Please sign in again and retry.",
+      "consentRequired": "We need your consent to store health data. Please check your consent and try again.",
+      "tooLarge": "A batch of data was too large to upload. Please try again later.",
+      "invalidData": "The server rejected some of the data. Please try again later.",
+      "rateLimited": "Too many requests right now. Please wait a minute and try again.",
+      "server": "The server had a problem saving your data. Please try again in a few minutes.",
+      "network": "We lost the connection. Check your internet and try again.",
+      "unknown": "Something went wrong. Please try again."
+    }
   },
   "privacy": {
     "title": "Privacy policy",

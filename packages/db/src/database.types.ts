@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "profiles": {
+            "daily_metrics": {
+                  Row: {
+                    "created_at": string,"date": string,"hrv_ms": number | null,"resting_hr": number | null,"sleep_min": number | null,"updated_at": string,"user_id": string,"vo2max": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"date": string,"hrv_ms"?: number | null,"resting_hr"?: number | null,"sleep_min"?: number | null,"updated_at"?: string,"user_id": string,"vo2max"?: number | null
+                  }
+                  Update: {
+                    "created_at"?: string,"date"?: string,"hrv_ms"?: number | null,"resting_hr"?: number | null,"sleep_min"?: number | null,"updated_at"?: string,"user_id"?: string,"vo2max"?: number | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
                   Row: {
                     "consent_at": string | null,"consent_version": string | null,"created_at": string,"locale": string,"timezone": string,"user_id": string
                   }
@@ -19,6 +33,40 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"workout_series": {
+                  Row: {
+                    "created_at": string,"points": NonNullable<Json>,"updated_at": string,"user_id": string,"workout_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"points": NonNullable<Json>,"updated_at"?: string,"user_id": string,"workout_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"points"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"workout_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workout_series_workout_fk"
+      columns: ["workout_id","user_id"]
+isOneToOne: false
+      referencedRelation: "workouts"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                },"workouts": {
+                  Row: {
+                    "activity_type": string,"avg_hr": number | null,"created_at": string,"distance_m": number | null,"duration_s": number,"end_at": string,"energy_kcal": number | null,"id": string,"kind": string,"max_hr": number | null,"source": string,"source_id": string,"start_at": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_type": string,"avg_hr"?: number | null,"created_at"?: string,"distance_m"?: number | null,"duration_s": number,"end_at": string,"energy_kcal"?: number | null,"id"?: string,"kind": string,"max_hr"?: number | null,"source": string,"source_id": string,"start_at": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "activity_type"?: string,"avg_hr"?: number | null,"created_at"?: string,"distance_m"?: number | null,"duration_s"?: number,"end_at"?: string,"energy_kcal"?: number | null,"id"?: string,"kind"?: string,"max_hr"?: number | null,"source"?: string,"source_id"?: string,"start_at"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -27,6 +75,12 @@ export type Database = {
           Functions: {
             "has_consent":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"ingest_batch":
+{ Args: { "payload": Json }; Returns: Json
+                           },
+"is_valid_run_series":
+{ Args: { "points": Json }; Returns: boolean
                            }
           }
           Enums: {

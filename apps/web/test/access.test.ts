@@ -8,7 +8,7 @@ const unknown: AccessState = { signedIn: true, consent: "unknown" };
 
 describe("resolveRedirect", () => {
   describe("signed out", () => {
-    it.each(["/", "/dashboard", "/consent", "/dashboard/anything"])("sends %s to login", (path) => {
+    it.each(["/", "/dashboard", "/consent", "/import", "/dashboard/anything"])("sends %s to login", (path) => {
       expect(resolveRedirect(path, signedOut)).toBe(ROUTES.login);
     });
 
@@ -18,7 +18,7 @@ describe("resolveRedirect", () => {
   });
 
   describe("signed in without consent", () => {
-    it.each(["/", "/login", "/dashboard", "/dashboard/week"])("sends %s to consent", (path) => {
+    it.each(["/", "/login", "/dashboard", "/import", "/dashboard/week"])("sends %s to consent", (path) => {
       expect(resolveRedirect(path, noConsent)).toBe(ROUTES.consent);
     });
 
@@ -32,8 +32,9 @@ describe("resolveRedirect", () => {
       expect(resolveRedirect(path, consented)).toBe(ROUTES.dashboard);
     });
 
-    it("allows the dashboard", () => {
+    it("allows the dashboard and the import page", () => {
       expect(resolveRedirect("/dashboard", consented)).toBeNull();
+      expect(resolveRedirect(ROUTES.import, consented)).toBeNull();
     });
   });
 
