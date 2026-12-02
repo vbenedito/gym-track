@@ -34,7 +34,7 @@ as $$
     from public.profiles
     where user_id = (select auth.uid())
       and consent_at is not null
-      and consent_version = '2026-12-01'
+      and consent_version = '2026-12-02'
   );
 $$;
 

@@ -8,7 +8,7 @@ import { z } from "zod";
  * The database checks the version too: public.has_consent() has this value as a literal.
  * Bumping it REQUIRES a new migration that updates has_consent() (a test fails if they differ).
  */
-export const CONSENT_VERSION = "2026-12-01";
+export const CONSENT_VERSION = "2026-12-02";
 
 export const giveConsentRequestSchema = z.object({
   version: z.literal(CONSENT_VERSION),

@@ -21,7 +21,7 @@ const SUPABASE_URL = mustGet("SUPABASE_URL");
 const PUBLISHABLE_KEY = mustGet("SUPABASE_PUBLISHABLE_KEY");
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
-const CONSENT_VERSION = "2026-12-01"; // keep in sync with packages/contracts/src/consent.ts
+const CONSENT_VERSION = "2026-12-02"; // keep in sync with packages/contracts/src/consent.ts
 
 for (const url of [SUPABASE_URL, APP_URL, MAILPIT_URL]) {
   const host = new URL(url).hostname;
