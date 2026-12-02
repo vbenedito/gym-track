@@ -13,6 +13,7 @@ export const ROUTES = {
   home: "/",
   login: "/login",
   consent: "/consent",
+  import: "/import",
   dashboard: "/dashboard",
   privacy: "/privacy",
 } as const;

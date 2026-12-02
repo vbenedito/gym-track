@@ -47,12 +47,96 @@
   "dashboard": {
     "title": "Painel",
     "emptyTitle": "Ainda sem dados de treino",
-    "emptyBody": "Em breve você vai importar seus dados do Apple Saúde aqui. Depois vai ver sua evolução e seu plano da semana.",
+    "emptyBody": "Importe sua exportação do Apple Saúde para ver seus treinos aqui. Depois você vai ver sua evolução e seu plano da semana.",
     "settingsTitle": "Suas configurações",
     "locale": "Idioma",
     "timezone": "Fuso horário",
     "consentGiven": "Consentimento de dados de saúde",
-    "consentValue": "Dado em {date} (versão {version})"
+    "consentValue": "Dado em {date} (versão {version})",
+    "importCta": "Importar dados do Apple Saúde",
+    "recentTitle": "Treinos recentes",
+    "recentLabel": "Seus {count} treinos mais recentes"
+  },
+  "workouts": {
+    "kind": {
+      "run": "Corrida",
+      "gym": "Academia",
+      "other": "Outro"
+    },
+    "activity": {
+      "running": "Corrida",
+      "walking": "Caminhada",
+      "hiking": "Trilha",
+      "cycling": "Ciclismo",
+      "swimming": "Natação",
+      "traditionalStrengthTraining": "Musculação",
+      "functionalStrengthTraining": "Treino funcional de força",
+      "highIntensityIntervalTraining": "HIIT",
+      "tennis": "Tênis",
+      "yoga": "Yoga",
+      "elliptical": "Elíptico",
+      "rowing": "Remo"
+    },
+    "duration": "Duração",
+    "distance": "Distância",
+    "avgHr": "FC média",
+    "minutes": "{count} min",
+    "km": "{value} km",
+    "bpm": "{count} bpm",
+    "none": "—"
+  },
+  "import": {
+    "title": "Importar dados do Apple Saúde",
+    "intro": "Traga seus treinos e métricas diárias de saúde do Apple Saúde para o gym-track.",
+    "privacyNote": "Seu arquivo é lido neste navegador. O XML bruto nunca sai do seu dispositivo: enviamos só resumos de treinos e métricas diárias.",
+    "stepsTitle": "Como exportar seus dados",
+    "steps": {
+      "export": "No iPhone, abra o app Saúde, toque na sua foto de perfil e depois em Exportar todos os dados de saúde.",
+      "unzip": "Quando a exportação estiver pronta, salve o arquivo ZIP no computador e descompacte.",
+      "choose": "Escolha o arquivo export.xml abaixo. Arquivos grandes podem levar alguns minutos."
+    },
+    "fileLabel": "Arquivo de exportação do Apple Saúde (export.xml)",
+    "start": "Iniciar importação",
+    "cancel": "Cancelar",
+    "cancelling": "Cancelando…",
+    "progressLabel": "Progresso da importação",
+    "starting": "Iniciando…",
+    "readingPass1": "Lendo seu arquivo… {percent}%",
+    "readingPass2": "Lendo frequência cardíaca e ritmo das suas corridas… {percent}%",
+    "uploading": "Enviando lote {batch} de {batches}…",
+    "keepOpen": "Mantenha esta página aberta até a importação terminar.",
+    "cancelled": "Importação cancelada. O que já foi enviado está salvo. Você pode importar de novo quando quiser.",
+    "doneTitle": "Importação concluída",
+    "doneIntro": "Veja o que aconteceu com os dados do seu arquivo.",
+    "summary": {
+      "caption": "Resultado da importação",
+      "kind": "Dados",
+      "new": "Novos",
+      "updated": "Atualizados",
+      "unchanged": "Sem mudança",
+      "workouts": "Treinos",
+      "dailyMetrics": "Métricas diárias",
+      "series": "Séries de corrida"
+    },
+    "skippedWorkouts": "{count, plural, one {# treino do arquivo não pôde ser lido e foi ignorado.} other {# treinos do arquivo não puderam ser lidos e foram ignorados.}}",
+    "importAnother": "Importar outro arquivo",
+    "tryAgain": "Tentar de novo",
+    "toDashboard": "Ir para o painel",
+    "fileErrors": {
+      "notXml": "Escolha o arquivo export.xml, não o ZIP. Descompacte a exportação primeiro.",
+      "empty": "Este arquivo está vazio. Escolha o arquivo export.xml da sua exportação do Apple Saúde."
+    },
+    "errors": {
+      "parseFailed": "Não conseguimos ler este arquivo como uma exportação do Apple Saúde. Confira se você escolheu o export.xml da exportação descompactada.",
+      "unauthorized": "Sua sessão acabou. Entre de novo e tente outra vez.",
+      "consentRequired": "Precisamos do seu consentimento para guardar dados de saúde. Confira seu consentimento e tente de novo.",
+      "tooLarge": "Um lote de dados ficou grande demais para enviar. Tente de novo mais tarde.",
+      "invalidData": "O servidor recusou alguns dos dados. Tente de novo mais tarde.",
+      "rateLimited": "Muitas requisições agora. Espere um minuto e tente de novo.",
+      "server": "O servidor teve um problema ao salvar seus dados. Tente de novo em alguns minutos.",
+      "network": "Perdemos a conexão. Confira sua internet e tente de novo.",
+      "unknown": "Algo deu errado. Tente de novo."
+    }
   },
   "privacy": {
     "title": "Política de privacidade",

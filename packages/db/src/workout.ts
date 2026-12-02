@@ -14,8 +14,14 @@ export type WorkoutSummary = {
   avgHr: number | null;
 };
 
+/** The columns a summary needs. A full WorkoutRow fits, so a query can select just these. */
+export type WorkoutSummaryRow = Pick<
+  WorkoutRow,
+  "id" | "kind" | "activity_type" | "start_at" | "duration_s" | "distance_m" | "avg_hr"
+>;
+
 /** Maps a database row (snake_case) to a camelCase summary. Throws if `kind` is not a known kind. */
-export function toWorkoutSummary(row: WorkoutRow): WorkoutSummary {
+export function toWorkoutSummary(row: WorkoutSummaryRow & Partial<WorkoutRow>): WorkoutSummary {
   return {
     id: row.id,
     kind: workoutKindSchema.parse(row.kind),
