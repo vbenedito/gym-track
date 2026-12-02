@@ -9,10 +9,16 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run",
+    "gen:synthetic-export": "node scripts/generate-synthetic-export.mjs"
   },
   "devDependencies": {
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
-  }
+  },
+  "dependencies": {
+    "@gym-track/contracts": "workspace:*",
+    "saxes": "^6.0.0"
+  },
+  "description": "Maps Apple Health XML export data to the shared ingest format. Environment-agnostic (Node and Web Worker)."
 }
