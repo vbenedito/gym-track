@@ -19,8 +19,7 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                }
-            "profiles": {
+                },"profiles": {
                   Row: {
                     "consent_at": string | null,"consent_version": string | null,"created_at": string,"locale": string,"timezone": string,"user_id": string
                   }
@@ -34,29 +33,27 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                }
-            "workout_series": {
+                },"workout_series": {
                   Row: {
-                    "created_at": string,"points": Json,"updated_at": string,"user_id": string,"workout_id": string
+                    "created_at": string,"points": NonNullable<Json>,"updated_at": string,"user_id": string,"workout_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"points": Json,"updated_at"?: string,"user_id": string,"workout_id": string
+                    "created_at"?: string,"points": NonNullable<Json>,"updated_at"?: string,"user_id": string,"workout_id": string
                   }
                   Update: {
-                    "created_at"?: string,"points"?: Json,"updated_at"?: string,"user_id"?: string,"workout_id"?: string
+                    "created_at"?: string,"points"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"workout_id"?: string
                   }
                   Relationships: [
                     {
-                      "foreignKeyName": "workout_series_workout_fk"
-                      "columns": ["workout_id", "user_id"]
-                      "isOneToOne": true
-                      "referencedRelation": "workouts"
-                      "referencedColumns": ["id", "user_id"]
-                    }
+      foreignKeyName: "workout_series_workout_fk"
+      columns: ["workout_id","user_id"]
+isOneToOne: false
+      referencedRelation: "workouts"
+      referencedColumns: ["id","user_id"]
+    }
                   ]
-                }
-            "workouts": {
+                },"workouts": {
                   Row: {
                     "activity_type": string,"avg_hr": number | null,"created_at": string,"distance_m": number | null,"duration_s": number,"end_at": string,"energy_kcal": number | null,"id": string,"kind": string,"max_hr": number | null,"source": string,"source_id": string,"start_at": string,"updated_at": string,"user_id": string
                   }
@@ -78,9 +75,9 @@ export type Database = {
           Functions: {
             "has_consent":
 { Args: Record<PropertyKey, never>; Returns: boolean
-                           }
-            "ingest_batch":
-{ Args: { payload: Json }; Returns: Json
+                           },
+"ingest_batch":
+{ Args: { "payload": Json }; Returns: Json
                            }
           }
           Enums: {
